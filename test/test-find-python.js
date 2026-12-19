@@ -38,16 +38,19 @@ describe('find-python', function () {
   it('find python - encoding', async function () {
     const found = await PythonFinder.findPython(null)
     const testFolderPath = fs.mkdtempSync(path.join(os.tmpdir(), 'test-ü-'))
-    const testFilePath = path.join(testFolderPath, 'python.exe')
+    // Link the whole install directory, since a lone python.exe moved away
+    // from its DLLs and standard library may fail to start.
+    const testLinkPath = path.join(testFolderPath, 'python')
+    const testFilePath = path.join(testLinkPath, path.basename(found))
     after(function () {
       try {
-        fs.unlinkSync(testFilePath)
+        fs.unlinkSync(testLinkPath)
         fs.rmdirSync(testFolderPath)
       } catch {}
     })
 
     try {
-      fs.symlinkSync(found, testFilePath)
+      fs.symlinkSync(path.dirname(found), testLinkPath, 'junction')
     } catch (err) {
       switch (err.code) {
         case 'EPERM':
@@ -68,7 +71,7 @@ describe('find-python', function () {
         poison(f, 'execFile')
         assert.strictEqual(program, '/path/python')
         assert.ok(/sys\.version_info/.test(args[1]))
-        return [null, '3.9.1']
+        return [null, '3.11.1']
       }
       assert.strictEqual(program, process.platform === 'win32' ? '"python"' : 'python')
       assert.ok(/sys\.executable/.test(args[1]))
@@ -148,7 +151,7 @@ describe('find-python', function () {
         throw new Error('not found')
       } else if (/sys\.version_info/.test(args[args.length - 1])) {
         if (program === 'Z:\\snake.exe') {
-          return [null, '3.9.0']
+          return [null, '3.11.0']
         } else {
           assert.fail()
         }
@@ -174,7 +177,7 @@ describe('find-python', function () {
         throw new Error('not found')
       } else if (program === expectedProgram &&
                  /sys\.version_info/.test(args[args.length - 1])) {
-        return [null, '3.7.3']
+        return [null, '3.11.3']
       } else {
         assert.fail()
       }
